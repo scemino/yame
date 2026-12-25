@@ -10,6 +10,7 @@ export function configure(c: Configurer) {
     c.addImport({
         name: 'libs',
         url: 'https://github.com/floooh/fibs-libs',
+        ref: '8ff3c7e74f30a1d60f7caa985877a0656eb84962',
         files: ['sokol.ts', 'stb.ts'],
     });
     // pin sokol headers to the API used by libs/sokol/*.c*, newer master versions break it
