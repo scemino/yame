@@ -1,20 +1,116 @@
-<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
-<html>
+<!DOCTYPE html>
+<html lang="fr">
 <head>
 <meta charset="UTF-8"/>
-<title>Thomson MO5 emulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="theme-color" content="#081939"/>
+<meta name="description" content="YAME — Yet Another MO5 Emulator : jouez aux classiques du Thomson MO5 directement dans votre navigateur."/>
+<title>YAME — Émulateur Thomson MO5</title>
 <link rel="stylesheet" type="text/css" href="style.css"/>
 <link rel="icon" type="image/png" href="favicon.png"/>
 </head>
 <body>
-<div class="title"><a class="main-menu-link" href="https://github.com/scemino/yame">Thomson MO5 emulator</a>
-    <span class="main-menu-item"><a class="main-menu-link" href="https://github.com/scemino/yame">github</a></span>
-    <span class="main-menu-item"><a class="main-menu-link" href="https://twitter.com/engge_the_game">twitter</a></span>
-    <span class="main-menu-item"><a class="main-menu-link" href="https://scemino.github.io">blog</a></span>
-</div>
-<div class="gallery">
-    ${samples}
-</div>
-<div class="gallery-bottom"></div>
+<div class="scanlines" aria-hidden="true"></div>
+
+<header class="title">
+    <div class="title-inner">
+        <a class="brand main-menu-link" href="https://github.com/scemino/yame"
+           data-i18n-aria-fr="YAME — Émulateur Thomson MO5 sur GitHub"
+           data-i18n-aria-en="YAME — Thomson MO5 emulator on GitHub">
+            <span class="brand-badge" aria-hidden="true"><span class="brand-mo">MO</span><span class="brand-5">5</span></span>
+            <span class="brand-text">
+                <span class="brand-name">YAME</span>
+                <span class="brand-sub">Yet Another MO5 Emulator</span>
+            </span>
+        </a>
+        <nav class="main-menu" aria-label="Liens principaux" data-i18n-aria-fr="Liens principaux" data-i18n-aria-en="Main links">
+            <span class="main-menu-item"><a class="main-menu-link" href="https://github.com/scemino/yame">github</a></span>
+            <span class="main-menu-item"><a class="main-menu-link" href="https://twitter.com/engge_the_game">twitter</a></span>
+            <span class="main-menu-item"><a class="main-menu-link" href="https://scemino.github.io">blog</a></span>
+            <span class="lang-switch" role="group" data-i18n-aria-fr="Langue" data-i18n-aria-en="Language">
+                <button type="button" class="lang-btn" data-lang-target="fr" aria-pressed="true">FR</button>
+                <button type="button" class="lang-btn" data-lang-target="en" aria-pressed="false">EN</button>
+            </span>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <div class="section-heading">
+        <h1 data-i18n="heading">LOGICIELS &amp; JEUX</h1>
+        <p class="help"><span data-i18n="helpBefore">Choisissez une cassette pour lancer l'émulation · </span><span class="key-hint" data-i18n="uiBtn">INTERFACE</span><span data-i18n="helpAfter"> active l'interface utilisateur</span></p>
+    </div>
+    <div class="gallery">
+        ${samples}
+    </div>
+</main>
+
+<footer class="gallery-bottom">
+    <span data-i18n="footer">THOMSON MO5 · 1984 — émulation WebAssembly</span>
+</footer>
+
+<script>
+(function () {
+    var root = document.documentElement;
+    var dict = {
+        fr: {
+            title: 'YAME — Émulateur Thomson MO5',
+            description: 'YAME — Yet Another MO5 Emulator : jouez aux classiques du Thomson MO5 directement dans votre navigateur.',
+            heading: 'LOGICIELS & JEUX',
+            helpBefore: 'Choisissez une cassette pour lancer l\'émulation · ',
+            helpAfter: ' active l\'interface utilisateur',
+            uiBtn: 'INTERFACE',
+            footer: 'THOMSON MO5 · 1984 — émulation WebAssembly'
+        },
+        en: {
+            title: 'YAME — Thomson MO5 emulator',
+            description: 'YAME — Yet Another MO5 Emulator: play Thomson MO5 classics right in your browser.',
+            heading: 'SOFTWARE & GAMES',
+            helpBefore: 'Pick a tape to start the emulator · ',
+            helpAfter: ' opens the user interface',
+            uiBtn: 'UI',
+            footer: 'THOMSON MO5 · 1984 — WebAssembly emulation'
+        }
+    };
+    var buttons = document.querySelectorAll('[data-lang-target]');
+    var param = new URLSearchParams(location.search).get('lang');
+    var saved = null;
+    try { saved = localStorage.getItem('yame-lang'); } catch (e) {}
+    var initial = (param === 'fr' || param === 'en') ? param
+        : (saved === 'fr' || saved === 'en') ? saved : 'fr';
+
+    function apply(lang) {
+        var t = dict[lang];
+        root.setAttribute('lang', lang);
+        document.title = t.title;
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+            el.textContent = t[el.getAttribute('data-i18n')];
+        });
+        document.querySelectorAll('[data-i18n-text-fr]').forEach(function (el) {
+            el.textContent = el.getAttribute('data-i18n-text-' + lang);
+        });
+        document.querySelectorAll('[data-i18n-alt-fr]').forEach(function (el) {
+            el.setAttribute('alt', el.getAttribute('data-i18n-alt-' + lang));
+        });
+        document.querySelectorAll('[data-i18n-aria-fr]').forEach(function (el) {
+            el.setAttribute('aria-label', el.getAttribute('data-i18n-aria-' + lang));
+        });
+        var desc = document.querySelector('meta[name="description"]');
+        if (desc) desc.setAttribute('content', t.description);
+        buttons.forEach(function (btn) {
+            btn.setAttribute('aria-pressed', String(btn.getAttribute('data-lang-target') === lang));
+        });
+    }
+
+    apply(initial);
+    buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var lang = btn.getAttribute('data-lang-target');
+            apply(lang);
+            try { localStorage.setItem('yame-lang', lang); } catch (e) {}
+        });
+    });
+})();
+</script>
 </body>
 </html>

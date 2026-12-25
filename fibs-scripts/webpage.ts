@@ -53,15 +53,17 @@ async function deployWebpage(p: Project, srcDir: string, dstDir: string): Promis
             note,
         } = item;
         const uiUrl = url.replaceAll('.html', '-ui.html');
+        const frTitle = title.replace(' (tape)', ' (cassette)');
+        const frNote = note === 'by Shinra and Just For Fun' ? 'par Shinra et Just For Fun' : note;
         log.info(`> adding thumbnail for ${url}`);
-        content += `<div class="thumb-frame">\n`;
-        content += `  <div class="thumb-title">${title}</div>\n`;
+        content += `<div class="thumb-frame" data-type="${item.type}">\n`;
+        content += `  <div class="thumb-title" data-i18n-text-fr="${frTitle}" data-i18n-text-en="${title}">${frTitle}</div>\n`;
         if (util.fileExists(`${srcDir}/mo5-ui.js`)) {
-            content += `  <a class="ui-btn-link" href="${uiUrl}"><div class="ui-btn">UI</div></a>\n`;
+            content += `  <a class="ui-btn-link" href="${uiUrl}" aria-label="Interface utilisateur pour ${frTitle}" data-i18n-aria-fr="Interface utilisateur pour ${frTitle}" data-i18n-aria-en="User interface for ${title}"><span class="ui-btn" data-i18n="uiBtn">INTERFACE</span></a>\n`;
         }
-        content += `  <a class="image-frame" href="${url}"><img class="image" src="${toWebpExt(img)}"></img></a>\n`;
+        content += `  <a class="image-frame" href="${url}"><img class="image" src="${toWebpExt(img)}" alt="${frTitle}" data-i18n-alt-fr="${frTitle}" data-i18n-alt-en="${title}" loading="lazy"/></a>\n`;
         if (note !== '') {
-            content += `  <div class="thumb-footer">${note}</div>\n`;
+            content += `  <div class="thumb-footer" data-i18n-text-fr="${frNote}" data-i18n-text-en="${note}">${frNote}</div>\n`;
         }
         content += '</div>\n';
     }
