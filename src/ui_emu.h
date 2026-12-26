@@ -248,7 +248,7 @@ static void _ui_emu_draw_video(ui_emu_t* ui) {
 }
 
 static bool _ui_emu_cheats_search_addr(ui_emu_t* ui, uint16_t address) {
-    const uint16_t data = ui->cheats_search.two_bytes ? (mo5_mem_read(ui->mo5, address) << 8) | (mo5_mem_read(ui->mo5, address + 1) & 0xff) : (uint8_t)mo5_mem_read(ui->mo5, address);
+    const uint16_t data = ui->cheats_search.two_bytes ? (uint16_t)(((uint16_t)(uint8_t)mo5_mem_read(ui->mo5, address) << 8) | (uint8_t)mo5_mem_read(ui->mo5, address + 1)) : (uint8_t)mo5_mem_read(ui->mo5, address);
     switch(ui->cheats_search.search_op) {
         case SEARCH_LOWER:
         return data < ui->cheats_search.value;
@@ -399,9 +399,11 @@ static void _ui_emu_draw_cheats_list(ui_emu_t* ui) {
                 ImGui::TableNextColumn();
                 ImGui::Text("%u", cheat->value);
                 ImGui::TableNextColumn();
+                ImGui::PushID(i);
                 if(ImGui::SmallButton("Del")) {
-                    del_index =  1;
+                    del_index = i;
                 }
+                ImGui::PopID();
             }
             ImGui::EndTable();
             if(del_index != -1) {
@@ -454,7 +456,8 @@ static void _ui_dbg_handle_input(ui_emu_t* ui) {
             }
         }
     } else {
-        if (ImGui::IsKeyPressed((ImGuiKey)ui->keys.stop.keycode)) {
+        if ((0 != ui->keys.stop.keycode) &&
+            ImGui::IsKeyPressed((ImGuiKey)ui->keys.stop.keycode)) {
             _ui_dbg_break(ui);
         }
     }

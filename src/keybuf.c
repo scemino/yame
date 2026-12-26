@@ -1,4 +1,5 @@
 #include "keybuf.h"
+#include <limits.h>
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
@@ -67,6 +68,20 @@ static bool _keybuf_extract(uint8_t delim, uint8_t* buf, int buf_size) {
     return false;
 }
 
+static int _keybuf_parse_delay(const uint8_t* val) {
+    const char* str = (const char*)val;
+    char* end = NULL;
+    long frames = strtol(str, &end, 10);
+    if ((end == str) || (frames < 0)) {
+        frames = 0;
+    }
+    const long max_frames = INT_MAX / 16667;
+    if (frames > max_frames) {
+        frames = max_frames;
+    }
+    return (int)frames * 16667;
+}
+
 static uint8_t _keybuf_parse_cmd(void) {
     /* skip initial '{' */
     _keybuf_next();
@@ -75,15 +90,15 @@ static uint8_t _keybuf_parse_cmd(void) {
     if (_keybuf_extract(':', key, sizeof(key))) {
         if (_keybuf_extract('}', val, sizeof(val))) {
             if (strcmp((const char*)key, "wait") == 0) {
-                state.cur_delay_time = atoi((const char*)val) * 16667;
+                state.cur_delay_time = _keybuf_parse_delay(val);
                 return 0;
             }
             else if (strcmp((const char*)key, "delay") == 0) {
-                state.key_delay_time = atoi((const char*)val) * 16667;
+                state.key_delay_time = _keybuf_parse_delay(val);
                 return 0;
             }
             else if (strcmp((const char*)key, "key") == 0) {
-                int c = atoi((const char*)val);
+                long c = strtol((const char*)val, NULL, 10);
                 return (uint8_t)c;
             }
         }
@@ -109,7 +124,12 @@ uint8_t keybuf_get(uint32_t frame_time_us) {
         }
     }
     else {
-        state.cur_delay_time -= (int) frame_time_us;
+        if (frame_time_us >= (uint32_t)state.cur_delay_time) {
+            state.cur_delay_time = 0;
+        }
+        else {
+            state.cur_delay_time -= (int)frame_time_us;
+        }
     }
     return c;
 }

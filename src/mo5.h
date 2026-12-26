@@ -16,6 +16,8 @@ extern "C" {
 #define MO5_MAX_TAPE_SIZE (512*1024)
 // 4x16KB
 #define MO5_MAX_CARTRIDGE_SIZE (0x10000)
+// bump when mo5_t memory layout changes
+#define EMU_SNAPSHOT_VERSION (0x0002)
 #define MO5_JOY0_BTN_MASK (0x40)
 #define MO5_JOY1_BTN_MASK (0x80)
 
@@ -40,7 +42,9 @@ typedef struct {
     uint8_t port[0x40];
     uint8_t *video;
     uint8_t sound;
-    uint8_t *rom_bank; // rom bank or cartridge bank
+    uint8_t *rom_bank;      // base of mo5rom[] or mem.cartridge[]
+    size_t rom_bank_size;   // size of the array pointed to by rom_bank
+    int rom_bank_offset;    // offset from CPU address to rom_bank index
   } mem;
   struct {
     uint8_t line_cycle;   // line count (0-63)
@@ -51,6 +55,7 @@ typedef struct {
   struct {
     int bit;
     int pos;
+    size_t size;
     uint8_t buf[MO5_MAX_TAPE_SIZE];
   } tape;
   struct {

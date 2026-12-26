@@ -157,7 +157,7 @@ static bool fs_base64_decode(fs_channel_state_t* channel, const char* src) {
 
     int count = 0;
     for (int i = 0; i < len; i++) {
-        if (dtable[(int)src[i]] != 0x80) {
+        if (dtable[(unsigned char)src[i]] != 0x80) {
             count++;
         }
     }
@@ -178,7 +178,7 @@ static bool fs_base64_decode(fs_channel_state_t* channel, const char* src) {
     int pad = 0;
     uint8_t block[4];
     for (int i = 0; i < len; i++) {
-        uint8_t tmp = dtable[(int)src[i]];
+        uint8_t tmp = dtable[(unsigned char)src[i]];
         if (tmp == 0x80) {
             continue;
         }
@@ -527,12 +527,24 @@ static gfx_range_t fs_win32_posix_read_file(fs_path_t path, bool null_terminated
         if (!fp) {
             return (gfx_range_t){0};
         }
-        fseek(fp, 0, SEEK_END);
-        size_t file_size = ftell(fp);
+        if (fseek(fp, 0, SEEK_END) != 0) {
+            fclose(fp);
+            return (gfx_range_t){0};
+        }
+        const long file_len = ftell(fp);
+        if (file_len < 0) {
+            fclose(fp);
+            return (gfx_range_t){0};
+        }
+        const size_t file_size = (size_t)file_len;
         fseek(fp, 0, SEEK_SET);
-        size_t alloc_size = null_terminated ? file_size + 1 : file_size;
-        void* ptr = calloc(1, alloc_size);
-        size_t bytes_read = fread(ptr, 1, file_size, fp);
+        const size_t alloc_size = null_terminated ? file_size + 1 : file_size;
+        void* ptr = calloc(1, alloc_size ? alloc_size : 1);
+        if (!ptr) {
+            fclose(fp);
+            return (gfx_range_t){0};
+        }
+        const size_t bytes_read = fread(ptr, 1, file_size, fp);
         fclose(fp);
         if (bytes_read == file_size) {
             return (gfx_range_t){ .ptr = ptr, .size = alloc_size };

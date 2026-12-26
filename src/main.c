@@ -73,7 +73,7 @@ static void ui_save_snapshot(size_t slot) {
   if (slot < UI_SNAPSHOT_MAX_SLOTS) {
     app.snapshots[slot].version = mo5_save_snapshot(&app.mo5, &app.snapshots[slot].mo5);
     ui_update_snapshot_screenshot(slot);
-    fs_save_snapshot("mo5", slot, (gfx_range_t){ .ptr = &app.snapshots[slot], sizeof(gfx_range_t) });
+    fs_save_snapshot("mo5", slot, (gfx_range_t){ .ptr = &app.snapshots[slot], sizeof(app.snapshots[slot]) });
   }
 }
 #endif

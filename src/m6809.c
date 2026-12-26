@@ -66,7 +66,8 @@ N BPL BMI     ZC BHI BLS     NV BGE BLT     001 no  yes
 //mputw : writes two bytes to address a
 
 static int16_t mgetw(mc6809e_t* cpu, uint16_t address) {
-  return (cpu->mgetc(address) << 8 | ((cpu->mgetc(address + 1) & 0xff)));
+  return (int16_t)(((uint16_t)(uint8_t)cpu->mgetc(address) << 8) |
+                   (uint8_t)cpu->mgetc(address + 1));
 }
 
 static void mputw(mc6809e_t* cpu, uint16_t address, int16_t value) {
@@ -75,6 +76,7 @@ static void mputw(mc6809e_t* cpu, uint16_t address, int16_t value) {
 }
 
 void m6809_init(mc6809e_t* cpu) {
+    (void)cpu;
 }
 
 void m6809_reset(mc6809e_t* cpu) {
@@ -137,7 +139,7 @@ static void Mgeti(mc6809e_t* cpu)
 }
 
 // PSH, PUL, EXG, TFR /////////////////////////////////////////////////////////
-static void Pshs(mc6809e_t* cpu, char c)
+static void Pshs(mc6809e_t* cpu, int8_t c)
 {
  //Pshs(0xff) = 12 cycles
  //Pshs(0xfe) = 11 cycles
@@ -152,7 +154,7 @@ static void Pshs(mc6809e_t* cpu, char c)
  if(c & 0x01) {cpu->mputc(--cpu->s, cpu->cc); cpu->n += 1;}
 }
 
-static void Pshu(mc6809e_t* cpu, char c)
+static void Pshu(mc6809e_t* cpu, int8_t c)
 {
  if(c & 0x80) {cpu->mputc(--cpu->u,cpu->pcl); cpu->mputc(--cpu->u,cpu->pch); cpu->n += 2;}
  if(c & 0x40) {cpu->mputc(--cpu->u, cpu->sl); cpu->mputc(--cpu->u, cpu->sh); cpu->n += 2;}
@@ -164,7 +166,7 @@ static void Pshu(mc6809e_t* cpu, char c)
  if(c & 0x01) {cpu->mputc(--cpu->u, cpu->cc); cpu->n += 1;}
 }
 
-static void Puls(mc6809e_t* cpu, char c)
+static void Puls(mc6809e_t* cpu, int8_t c)
 {
  if(c & 0x01) {cpu->cc = cpu->mgetc(cpu->s); cpu->s++; cpu->n += 1;}
  if(c & 0x02) { cpu->a = cpu->mgetc(cpu->s); cpu->s++; cpu->n += 1;}
@@ -176,7 +178,7 @@ static void Puls(mc6809e_t* cpu, char c)
  if(c & 0x80) {cpu->pch= cpu->mgetc(cpu->s); cpu->s++; cpu->pcl= cpu->mgetc(cpu->s); cpu->s++; cpu->n += 2;}
 }
 
-static void Pulu(mc6809e_t* cpu, char c)
+static void Pulu(mc6809e_t* cpu, int8_t c)
 {
  if(c & 0x01) {cpu->cc = cpu->mgetc(cpu->u); cpu->u++; cpu->n += 1;}
  if(c & 0x02) { cpu->a = cpu->mgetc(cpu->u); cpu->u++; cpu->n += 1;}
@@ -188,7 +190,7 @@ static void Pulu(mc6809e_t* cpu, char c)
  if(c & 0x80) {cpu->pch= cpu->mgetc(cpu->u); cpu->u++; cpu->pcl= cpu->mgetc(cpu->u); cpu->u++; cpu->n += 2;}
 }
 
-static void Exg(mc6809e_t* cpu, char c)
+static void Exg(mc6809e_t* cpu, int8_t c)
 {
  switch(c & 0xff)
  {
@@ -237,7 +239,7 @@ static void Exg(mc6809e_t* cpu, char c)
  }
 }
 
-static void Tfr(mc6809e_t* cpu, char c)
+static void Tfr(mc6809e_t* cpu, int8_t c)
 {
  switch(c & 0xff)
  {
@@ -287,14 +289,14 @@ static void Tfr(mc6809e_t* cpu, char c)
 }
 
 // CLR, NEG, COM, INC, DEC  (cc=EFHINZVC) /////////////////////////////////////
-static char Clr(mc6809e_t* cpu)
+static int8_t Clr(mc6809e_t* cpu)
 {
  cpu->cc &= 0xf0;
  cpu->cc |= MC6809E_ZF;
  return 0;
 }
 
-static char Neg(mc6809e_t* cpu, char c)
+static int8_t Neg(mc6809e_t* cpu, int8_t c)
 {
  cpu->cc &= 0xf0;
  if(c == -128) cpu->cc |= MC6809E_VF;
@@ -305,7 +307,7 @@ static char Neg(mc6809e_t* cpu, char c)
  return c;
 }
 
-static char Com(mc6809e_t* cpu, char c)
+static int8_t Com(mc6809e_t* cpu, int8_t c)
 {
  cpu->cc &= 0xf0;
  c = ~c;
@@ -315,7 +317,7 @@ static char Com(mc6809e_t* cpu, char c)
  return c;
 }
 
-static char Inc(mc6809e_t* cpu, char c)
+static int8_t Inc(mc6809e_t* cpu, int8_t c)
 {
  cpu->cc &= 0xf1;
  if(c == 127) cpu->cc |= MC6809E_VF;
@@ -325,7 +327,7 @@ static char Inc(mc6809e_t* cpu, char c)
  return c;
 }
 
-static char Dec(mc6809e_t* cpu, char c)
+static int8_t Dec(mc6809e_t* cpu, int8_t c)
 {
  cpu->cc &= 0xf1;
  if(c == -128) cpu->cc |= MC6809E_VF;
@@ -344,7 +346,7 @@ static void Mul(mc6809e_t* cpu)
  if(cpu->d == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Addc(mc6809e_t* cpu, char *r, char c)
+static void Addc(mc6809e_t* cpu, int8_t *r, int8_t c)
 {
  int i = *r + c;
  cpu->cc &= 0xd0;
@@ -356,7 +358,7 @@ static void Addc(mc6809e_t* cpu, char *r, char c)
  if(*r == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Adc(mc6809e_t* cpu, char *r, char c)
+static void Adc(mc6809e_t* cpu, int8_t *r, int8_t c)
 {
  int carry = (cpu->cc & MC6809E_CF);
  int i = *r + c + carry;
@@ -369,7 +371,7 @@ static void Adc(mc6809e_t* cpu, char *r, char c)
  if(*r == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Addw(mc6809e_t* cpu, short *r, short w)
+static void Addw(mc6809e_t* cpu, int16_t *r, int16_t w)
 {
  int i = *r + w;
  cpu->cc &= 0xf0;
@@ -380,7 +382,7 @@ static void Addw(mc6809e_t* cpu, short *r, short w)
  if(*r == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Subc(mc6809e_t* cpu, char *r, char c)
+static void Subc(mc6809e_t* cpu, int8_t *r, int8_t c)
 {
  int i = *r - c;
  cpu->cc &= 0xf0;
@@ -391,7 +393,7 @@ static void Subc(mc6809e_t* cpu, char *r, char c)
  if(*r == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Sbc(mc6809e_t* cpu, char *r, char c)
+static void Sbc(mc6809e_t* cpu, int8_t *r, int8_t c)
 {
  int carry = (cpu->cc & MC6809E_CF);
  int i = *r - c - carry;
@@ -403,7 +405,7 @@ static void Sbc(mc6809e_t* cpu, char *r, char c)
  if(*r == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Subw(mc6809e_t* cpu, short *r, short w)
+static void Subw(mc6809e_t* cpu, int16_t *r, int16_t w)
 {
  int i = *r - w;
  cpu->cc &= 0xf0;
@@ -429,7 +431,7 @@ static void Daa(mc6809e_t* cpu)
 }
 
 // Shift and rotate  (cpu->cc=EFHINZVC) ////////////////////////////////////////////
-static char Lsr(mc6809e_t* cpu, char c)
+static int8_t Lsr(mc6809e_t* cpu, int8_t c)
 {
  cpu->cc &= 0xf2;
  if(c & 1) cpu->cc |= MC6809E_CF;
@@ -438,7 +440,7 @@ static char Lsr(mc6809e_t* cpu, char c)
  return c;
 }
 
-static char Ror(mc6809e_t* cpu, char c)
+static int8_t Ror(mc6809e_t* cpu, int8_t c)
 {
  int carry = cpu->cc & MC6809E_CF;
  cpu->cc &= 0xf2;
@@ -449,7 +451,7 @@ static char Ror(mc6809e_t* cpu, char c)
  return c;
 }
 
-static char Rol(mc6809e_t* cpu, char c)
+static int8_t Rol(mc6809e_t* cpu, int8_t c)
 {
  int carry = cpu->cc & MC6809E_CF;
  cpu->cc &= 0xf0;
@@ -461,7 +463,7 @@ static char Rol(mc6809e_t* cpu, char c)
  return c;
 }
 
-static char Asr(mc6809e_t* cpu, char c)
+static int8_t Asr(mc6809e_t* cpu, int8_t c)
 {
  cpu->cc &= 0xf2;
  if(c & 1) cpu->cc |= MC6809E_CF;
@@ -471,7 +473,7 @@ static char Asr(mc6809e_t* cpu, char c)
  return c;
 }
 
-static char Asl(mc6809e_t* cpu, char c)
+static int8_t Asl(mc6809e_t* cpu, int8_t c)
 {
  cpu->cc &= 0xf0;
  if(c < 0) cpu->cc |= MC6809E_CF;
@@ -483,23 +485,23 @@ static char Asl(mc6809e_t* cpu, char c)
 }
 
 // Test and compare  (cpu->cc=EFHINZVC) ////////////////////////////////////////////
-static void Tstc(mc6809e_t* cpu, char c)
+static void Tstc(mc6809e_t* cpu, int8_t c)
 {
  cpu->cc &= 0xf1;
  if(c < 0) cpu->cc |= MC6809E_NF;
  if(c == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Tstw(mc6809e_t* cpu, short w)
+static void Tstw(mc6809e_t* cpu, int16_t w)
 {
  cpu->cc &= 0xf1;
  if(w < 0) cpu->cc |= MC6809E_NF;
  if(w == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Cmpc(mc6809e_t* cpu, char *reg, char c)
+static void Cmpc(mc6809e_t* cpu, int8_t *reg, int8_t c)
 {
- char r = *reg;
+ int8_t r = *reg;
  int i = *reg - c;
  cpu->cc &= 0xf0;
  if(((r & 0xff) - (c & 0xff)) & 0x100) cpu->cc |= MC6809E_CF;
@@ -509,9 +511,9 @@ static void Cmpc(mc6809e_t* cpu, char *reg, char c)
  if(r == 0) cpu->cc |= MC6809E_ZF;
 }
 
-static void Cmpw(mc6809e_t* cpu, short *reg, short w)
+static void Cmpw(mc6809e_t* cpu, int16_t *reg, int16_t w)
 {
- short r = *reg;
+ int16_t r = *reg;
  int i = *reg - w;
  cpu->cc &= 0xf0;
  if(((r & 0xffff) - (w & 0xffff)) & 0x10000) cpu->cc |= MC6809E_CF;
@@ -684,7 +686,7 @@ Return value is set to :
   case 0x80: Subc(cpu, &cpu->a, cpu->mgetc(cpu->pc++)); return 2;               /* SUBA #$ */
   case 0x81: Cmpc(cpu, &cpu->a, cpu->mgetc(cpu->pc++)); return 2;               /* CMPA #$ */
   case 0x82: Sbc(cpu, &cpu->a, cpu->mgetc(cpu->pc++)); return 2;                /* SBCA #$ */
-  case 0x83: EXT; Subw(cpu, &cpu->d, cpu->w); return 4;                    /* SUBD #$ */
+  case 0x83: EXT; Subw(cpu, (int16_t*)&cpu->d, cpu->w); return 4;                    /* SUBD #$ */
   case 0x84: Tstc(cpu, cpu->a &= cpu->mgetc(cpu->pc++)); return 2;              /* ANDA #$ */
   case 0x85: Tstc(cpu, cpu->a & cpu->mgetc(cpu->pc++)); return 2;               /* BITA #$ */
   case 0x86: Tstc(cpu, cpu->a = cpu->mgetc(cpu->pc++)); return 2;               /* LDA  #$ */
@@ -692,14 +694,14 @@ Return value is set to :
   case 0x89: Adc(cpu, &cpu->a, cpu->mgetc(cpu->pc++)); return 2;                /* ADCA #$ */
   case 0x8a: Tstc(cpu, cpu->a |= cpu->mgetc(cpu->pc++)); return 2;              /* ORA  #$ */
   case 0x8b: Addc(cpu, &cpu->a, cpu->mgetc(cpu->pc++)); return 2;               /* ADDA #$ */
-  case 0x8c: EXT; Cmpw(cpu, &cpu->x, cpu->w); return 4;                    /* CMPX #$ */
+  case 0x8c: EXT; Cmpw(cpu, (int16_t*)&cpu->x, cpu->w); return 4;                    /* CMPX #$ */
   case 0x8d: DIR; Pshs(cpu, 0x80); cpu->pc += cpu->dd; return 7;           /* BSR     */
   case 0x8e: EXT; Tstw(cpu, cpu->x = cpu->w); return 3;                    /* LDX  #$ */
 
   case 0x90: DIR; Subc(cpu, &cpu->a, cpu->mgetc(cpu->da)); return 4;            /* SUBA /$ */
   case 0x91: DIR; Cmpc(cpu, &cpu->a, cpu->mgetc(cpu->da)); return 4;            /* CMPA /$ */
   case 0x92: DIR; Sbc(cpu, &cpu->a, cpu->mgetc(cpu->da)); return 4;             /* SBCA /$ */
-  case 0x93: DIR; Subw(cpu, &cpu->d, mgetw(cpu, cpu->da));return 6;             /* SUBD /$ */
+  case 0x93: DIR; Subw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->da));return 6;             /* SUBD /$ */
   case 0x94: DIR; Tstc(cpu, cpu->a &= cpu->mgetc(cpu->da)); return 4;           /* ANDA /$ */
   case 0x95: DIR; Tstc(cpu, cpu->a & cpu->mgetc(cpu->da)); return 4;            /* BITA /$ */
   case 0x96: DIR; Tstc(cpu, cpu->a = cpu->mgetc(cpu->da)); return 4;            /* LDA  /$ */
@@ -708,7 +710,7 @@ Return value is set to :
   case 0x99: DIR; Adc(cpu, &cpu->a, cpu->mgetc(cpu->da)); return 4;             /* ADCA /$ */
   case 0x9a: DIR; Tstc(cpu, cpu->a |= cpu->mgetc(cpu->da)); return 4;           /* ORA  /$ */
   case 0x9b: DIR; Addc(cpu, &cpu->a, cpu->mgetc(cpu->da)); return 4;            /* ADDA /$ */
-  case 0x9c: DIR; Cmpw(cpu, &cpu->x, mgetw(cpu, cpu->da)); return 6;            /* CMPX /$ */
+  case 0x9c: DIR; Cmpw(cpu, (int16_t*)&cpu->x, mgetw(cpu, cpu->da)); return 6;            /* CMPX /$ */
   case 0x9d: DIR; Pshs(cpu, 0x80); cpu->pc = cpu->da; return 7;            /* JSR  /$ */
   case 0x9e: DIR; Tstw(cpu, cpu->x = mgetw(cpu, cpu->da)); return 5;            /* LDX  /$ */
   case 0x9f: DIR; mputw(cpu, cpu->da, cpu->x); Tstw(cpu, cpu->x); return 5;          /* STX  /$ */
@@ -716,7 +718,7 @@ Return value is set to :
   case 0xa0: IND; Subc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 4 + cpu->n;         /* SUBA IX */
   case 0xa1: IND; Cmpc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 4 + cpu->n;         /* CMPA IX */
   case 0xa2: IND; Sbc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 4 + cpu->n;          /* SBCA IX */
-  case 0xa3: IND; Subw(cpu, &cpu->d, mgetw(cpu, cpu->w)); return 6 + cpu->n;         /* SUBD IX */
+  case 0xa3: IND; Subw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->w)); return 6 + cpu->n;         /* SUBD IX */
   case 0xa4: IND; Tstc(cpu, cpu->a &= cpu->mgetc(cpu->w)); return 4 + cpu->n;        /* ANDA IX */
   case 0xa5: IND; Tstc(cpu, cpu->mgetc(cpu->w) & cpu->a); return 4 + cpu->n;         /* BITA IX */
   case 0xa6: IND; Tstc(cpu, cpu->a = cpu->mgetc(cpu->w)); return 4 + cpu->n;         /* LDA  IX */
@@ -725,7 +727,7 @@ Return value is set to :
   case 0xa9: IND; Adc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 4 + cpu->n;          /* ADCA IX */
   case 0xaa: IND; Tstc(cpu, cpu->a |= cpu->mgetc(cpu->w)); return 4 + cpu->n;        /* ORA  IX */
   case 0xab: IND; Addc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 4 + cpu->n;         /* ADDA IX */
-  case 0xac: IND; Cmpw(cpu, &cpu->x, mgetw(cpu, cpu->w)); return 4 + cpu->n;         /* CMPX IX */
+  case 0xac: IND; Cmpw(cpu, (int16_t*)&cpu->x, mgetw(cpu, cpu->w)); return 4 + cpu->n;         /* CMPX IX */
   case 0xad: IND; Pshs(cpu, 0x80); cpu->pc = cpu->w; return 5 + cpu->n;         /* JSR  IX */
   case 0xae: IND; Tstw(cpu, cpu->x = mgetw(cpu, cpu->w)); return 5 + cpu->n;         /* LDX  IX */
   case 0xaf: IND; mputw(cpu, cpu->w, cpu->x); Tstw(cpu, cpu->x); return 5 + cpu->n;       /* STX  IX */
@@ -733,7 +735,7 @@ Return value is set to :
   case 0xb0: EXT; Subc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 5;             /* SUBA $  */
   case 0xb1: EXT; Cmpc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 5;             /* CMPA $  */
   case 0xb2: EXT; Sbc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 5;              /* SBCA $  */
-  case 0xb3: EXT; Subw(cpu, &cpu->d, mgetw(cpu, cpu->w)); return 7;             /* SUBD $  */
+  case 0xb3: EXT; Subw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->w)); return 7;             /* SUBD $  */
   case 0xb4: EXT; Tstc(cpu, cpu->a &= cpu->mgetc(cpu->w)); return 5;            /* ANDA $  */
   case 0xb5: EXT; Tstc(cpu, cpu->a & cpu->mgetc(cpu->w)); return 5;             /* BITA $  */
   case 0xb6: EXT; Tstc(cpu, cpu->a = cpu->mgetc(cpu->w)); return 5;             /* LDA  $  */
@@ -742,7 +744,7 @@ Return value is set to :
   case 0xb9: EXT; Adc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 5;              /* ADCA $  */
   case 0xba: EXT; Tstc(cpu, cpu->a |= cpu->mgetc(cpu->w)); return 5;            /* ORA  $  */
   case 0xbb: EXT; Addc(cpu, &cpu->a, cpu->mgetc(cpu->w)); return 5;             /* ADDA $  */
-  case 0xbc: EXT; Cmpw(cpu, &cpu->x, mgetw(cpu, cpu->w)); return 7;             /* CMPX $  */
+  case 0xbc: EXT; Cmpw(cpu, (int16_t*)&cpu->x, mgetw(cpu, cpu->w)); return 7;             /* CMPX $  */
   case 0xbd: EXT; Pshs(cpu, 0x80); cpu->pc = cpu->w; return 8;             /* JSR  $  */
   case 0xbe: EXT; Tstw(cpu, cpu->x = mgetw(cpu, cpu->w)); return 6;             /* LDX  $  */
   case 0xbf: EXT; mputw(cpu, cpu->w, cpu->x); Tstw(cpu, cpu->x); return 6;           /* STX  $  */
@@ -750,7 +752,7 @@ Return value is set to :
   case 0xc0: Subc(cpu, &cpu->b, cpu->mgetc(cpu->pc++)); return 2;               /* SUBB #$ */
   case 0xc1: Cmpc(cpu, &cpu->b, cpu->mgetc(cpu->pc++)); return 2;               /* CMPB #$ */
   case 0xc2: Sbc(cpu, &cpu->b, cpu->mgetc(cpu->pc++)); return 2;                /* SBCB #$ */
-  case 0xc3: EXT; Addw(cpu, &cpu->d, cpu->w); return 4;                    /* ADDD #$ */
+  case 0xc3: EXT; Addw(cpu, (int16_t*)&cpu->d, cpu->w); return 4;                    /* ADDD #$ */
   case 0xc4: Tstc(cpu, cpu->b &= cpu->mgetc(cpu->pc++)); return 2;              /* ANDB #$ */
   case 0xc5: Tstc(cpu, cpu->b & cpu->mgetc(cpu->pc++)); return 2;               /* BITB #$ */
   case 0xc6: Tstc(cpu, cpu->b = cpu->mgetc(cpu->pc++)); return 2;               /* LDB  #$ */
@@ -764,7 +766,7 @@ Return value is set to :
   case 0xd0: DIR; Subc(cpu, &cpu->b, cpu->mgetc(cpu->da)); return 4;            /* SUBB /$ */
   case 0xd1: DIR; Cmpc(cpu, &cpu->b, cpu->mgetc(cpu->da)); return 4;            /* CMPB /$ */
   case 0xd2: DIR; Sbc(cpu, &cpu->b, cpu->mgetc(cpu->da)); return 4;             /* SBCB /$ */
-  case 0xd3: DIR; Addw(cpu, &cpu->d, mgetw(cpu, cpu->da)); return 6;            /* ADDD /$ */
+  case 0xd3: DIR; Addw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->da)); return 6;            /* ADDD /$ */
   case 0xd4: DIR; Tstc(cpu, cpu->b &= cpu->mgetc(cpu->da)); return 4;           /* ANDB /$ */
   case 0xd5: DIR; Tstc(cpu,cpu->mgetc(cpu->da) & cpu->b); return 4;            /* BITB /$ */
   case 0xd6: DIR; Tstc(cpu, cpu->b = cpu->mgetc(cpu->da)); return 4;            /* LDB  /$ */
@@ -781,7 +783,7 @@ Return value is set to :
   case 0xe0: IND; Subc(cpu, &cpu->b, cpu->mgetc(cpu->w)); return 4 + cpu->n;         /* SUBB IX */
   case 0xe1: IND; Cmpc(cpu, &cpu->b, cpu->mgetc(cpu->w)); return 4 + cpu->n;         /* CMPB IX */
   case 0xe2: IND; Sbc(cpu, &cpu->b, cpu->mgetc(cpu->w)); return 4 + cpu->n;          /* SBCB IX */
-  case 0xe3: IND; Addw(cpu, &cpu->d, mgetw(cpu, cpu->w)); return 6 + cpu->n;         /* ADDD IX */
+  case 0xe3: IND; Addw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->w)); return 6 + cpu->n;         /* ADDD IX */
   case 0xe4: IND; Tstc(cpu, cpu->b &= cpu->mgetc(cpu->w)); return 4 + cpu->n;        /* ANDB IX */
   case 0xe5: IND; Tstc(cpu,cpu->mgetc(cpu->w) & cpu->b); return 4 + cpu->n;         /* BITB IX */
   case 0xe6: IND; Tstc(cpu, cpu->b = cpu->mgetc(cpu->w)); return 4 + cpu->n;         /* LDB  IX */
@@ -798,7 +800,7 @@ Return value is set to :
   case 0xf0: EXT; Subc(cpu, &cpu->b,cpu->mgetc(cpu->w)); return 5;             /* SUBB $  */
   case 0xf1: EXT; Cmpc(cpu, &cpu->b,cpu->mgetc(cpu->w)); return 5;             /* CMPB $  */
   case 0xf2: EXT; Sbc(cpu, &cpu->b,cpu->mgetc(cpu->w)); return 5;              /* SBCB $  */
-  case 0xf3: EXT; Addw(cpu, &cpu->d, mgetw(cpu, cpu->w)); return 7;             /* ADDD $  */
+  case 0xf3: EXT; Addw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->w)); return 7;             /* ADDD $  */
   case 0xf4: EXT; Tstc(cpu, cpu->b &=cpu->mgetc(cpu->w)); return 5;            /* ANDB $  */
   case 0xf5: EXT; Tstc(cpu, cpu->b &cpu->mgetc(cpu->w)); return 5;             /* BITB $  */
   case 0xf6: EXT; Tstc(cpu, cpu->b =cpu->mgetc(cpu->w)); return 5;             /* LDB  $  */
@@ -829,19 +831,19 @@ Return value is set to :
   case 0x102f: if(BLE) LBRANCH; cpu->pc += 2; return 5 + cpu->n; /* LBLE    */
   case 0x103f: Swi(cpu, 2); return 20;                           /* SWI2    */
 
-  case 0x1083: EXT; Cmpw(cpu, &cpu->d, cpu->w); return 5;                  /* CMPD #$ */
-  case 0x108c: EXT; Cmpw(cpu, &cpu->y, cpu->w); return 5;                  /* CMPY #$ */
+  case 0x1083: EXT; Cmpw(cpu, (int16_t*)&cpu->d, cpu->w); return 5;                  /* CMPD #$ */
+  case 0x108c: EXT; Cmpw(cpu, (int16_t*)&cpu->y, cpu->w); return 5;                  /* CMPY #$ */
   case 0x108e: EXT; Tstw(cpu, cpu->y = cpu->w); return 4;                  /* LDY  #$ */
-  case 0x1093: DIR; Cmpw(cpu, &cpu->d, mgetw(cpu, cpu->da)); return 7;          /* CMPD /$ */
-  case 0x109c: DIR; Cmpw(cpu, &cpu->y, mgetw(cpu, cpu->da)); return 7;          /* CMPY /$ */
+  case 0x1093: DIR; Cmpw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->da)); return 7;          /* CMPD /$ */
+  case 0x109c: DIR; Cmpw(cpu, (int16_t*)&cpu->y, mgetw(cpu, cpu->da)); return 7;          /* CMPY /$ */
   case 0x109e: DIR; Tstw(cpu, cpu->y = mgetw(cpu, cpu->da)); return 6;          /* LDY  /$ */
   case 0x109f: DIR; mputw(cpu, cpu->da, cpu->y); Tstw(cpu, cpu->y); return 6;        /* STY  /$ */
-  case 0x10a3: IND; Cmpw(cpu, &cpu->d, mgetw(cpu, cpu->w)); return 7 + cpu->n;       /* CMPD IX */
-  case 0x10ac: IND; Cmpw(cpu, &cpu->y, mgetw(cpu, cpu->w)); return 7 + cpu->n;       /* CMPY IX */
+  case 0x10a3: IND; Cmpw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->w)); return 7 + cpu->n;       /* CMPD IX */
+  case 0x10ac: IND; Cmpw(cpu, (int16_t*)&cpu->y, mgetw(cpu, cpu->w)); return 7 + cpu->n;       /* CMPY IX */
   case 0x10ae: IND; Tstw(cpu, cpu->y = mgetw(cpu, cpu->w)); return 6 + cpu->n;       /* LDY  IX */
   case 0x10af: IND; mputw(cpu, cpu->w, cpu->y); Tstw(cpu, cpu->y); return 6 + cpu->n;     /* STY  IX */
-  case 0x10b3: EXT; Cmpw(cpu, &cpu->d, mgetw(cpu, cpu->w)); return 8;           /* CMPD $  */
-  case 0x10bc: EXT; Cmpw(cpu, &cpu->y, mgetw(cpu, cpu->w)); return 8;           /* CMPY $  */
+  case 0x10b3: EXT; Cmpw(cpu, (int16_t*)&cpu->d, mgetw(cpu, cpu->w)); return 8;           /* CMPD $  */
+  case 0x10bc: EXT; Cmpw(cpu, (int16_t*)&cpu->y, mgetw(cpu, cpu->w)); return 8;           /* CMPY $  */
   case 0x10be: EXT; Tstw(cpu, cpu->y = mgetw(cpu, cpu->w)); return 7;           /* LDY  $  */
   case 0x10bf: EXT; mputw(cpu, cpu->w, cpu->y); Tstw(cpu, cpu->y); return 7;         /* STY  $  */
   case 0x10ce: EXT; Tstw(cpu, cpu->s = cpu->w); return 4;                  /* LDS  #$ */
@@ -853,14 +855,14 @@ Return value is set to :
   case 0x10ff: EXT; mputw(cpu, cpu->w, cpu->s); Tstw(cpu, cpu->s); return 7;         /* STS  $  */
 
   case 0x113f: Swi(cpu, 3); return 20;                                    /* SWI3    */
-  case 0x1183: EXT; Cmpw(cpu, &cpu->u, cpu->w); return 5;                 /* CMPU #$ */
-  case 0x118c: EXT; Cmpw(cpu, &cpu->s, cpu->w); return 5;                 /* CMPS #$ */
-  case 0x1193: DIR; Cmpw(cpu, &cpu->u, mgetw(cpu, cpu->da)); return 7;         /* CMPU /$ */
-  case 0x119c: DIR; Cmpw(cpu, &cpu->s, mgetw(cpu, cpu->da)); return 7;         /* CMPS /$ */
-  case 0x11a3: IND; Cmpw(cpu, &cpu->u, mgetw(cpu, cpu->w)); return 7 + cpu->n; /* CMPU IX */
-  case 0x11ac: IND; Cmpw(cpu, &cpu->s, mgetw(cpu, cpu->w)); return 7 + cpu->n; /* CMPS IX */
-  case 0x11b3: EXT; Cmpw(cpu, &cpu->u, mgetw(cpu, cpu->w)); return 8;          /* CMPU $  */
-  case 0x11bc: EXT; Cmpw(cpu, &cpu->s, mgetw(cpu, cpu->w)); return 8;          /* CMPS $  */
+  case 0x1183: EXT; Cmpw(cpu, (int16_t*)&cpu->u, cpu->w); return 5;                 /* CMPU #$ */
+  case 0x118c: EXT; Cmpw(cpu, (int16_t*)&cpu->s, cpu->w); return 5;                 /* CMPS #$ */
+  case 0x1193: DIR; Cmpw(cpu, (int16_t*)&cpu->u, mgetw(cpu, cpu->da)); return 7;         /* CMPU /$ */
+  case 0x119c: DIR; Cmpw(cpu, (int16_t*)&cpu->s, mgetw(cpu, cpu->da)); return 7;         /* CMPS /$ */
+  case 0x11a3: IND; Cmpw(cpu, (int16_t*)&cpu->u, mgetw(cpu, cpu->w)); return 7 + cpu->n; /* CMPU IX */
+  case 0x11ac: IND; Cmpw(cpu, (int16_t*)&cpu->s, mgetw(cpu, cpu->w)); return 7 + cpu->n; /* CMPS IX */
+  case 0x11b3: EXT; Cmpw(cpu, (int16_t*)&cpu->u, mgetw(cpu, cpu->w)); return 8;          /* CMPU $  */
+  case 0x11bc: EXT; Cmpw(cpu, (int16_t*)&cpu->s, mgetw(cpu, cpu->w)); return 8;          /* CMPS $  */
 
   default: return -code;                                    /* Illegal */
  }

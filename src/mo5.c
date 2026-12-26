@@ -5,8 +5,6 @@
 
 #define _MO5_FREQUENCY (1000000)
 #define _MO5_TAPE_DRIVE_CONNECTED (0x80)
-// bump when game_t memory layout changes
-#define EMU_SNAPSHOT_VERSION           (0x0001)
 
 #ifndef EMU_ASSERT
     #include <assert.h>
@@ -26,14 +24,24 @@ static inline void _mo5_videoram(mo5_t *mo5) {
 
 static void _mo5_rombank(mo5_t *mo5) {
   if ((mo5->cartridge.flags & 4) == 0) {
-    mo5->mem.rom_bank = (uint8_t *)(mo5rom - 0xc000);
+    mo5->mem.rom_bank = mo5rom;
+    mo5->mem.rom_bank_size = 0x4000;
+    mo5->mem.rom_bank_offset = -0xc000;
     return;
   }
-  mo5->mem.rom_bank =
-      mo5->mem.cartridge - 0xb000 + ((mo5->cartridge.flags & 0x03) << 14);
-  if (mo5->cartridge.type == 2)
-    if (mo5->cartridge.flags & 0x10)
-      mo5->mem.rom_bank += 0x10000;
+  mo5->mem.rom_bank = mo5->mem.cartridge;
+  mo5->mem.rom_bank_size = sizeof(mo5->mem.cartridge);
+  mo5->mem.rom_bank_offset = -0xb000 + ((mo5->cartridge.flags & 0x03) << 14);
+  if ((mo5->cartridge.type == 2) && (mo5->cartridge.flags & 0x10))
+    mo5->mem.rom_bank_offset += 0x10000;
+}
+
+static inline uint8_t *_mo5_rombank_ptr(mo5_t *mo5, uint16_t address) {
+  const int idx = (int)address + mo5->mem.rom_bank_offset;
+  if ((idx < 0) || ((size_t)idx >= mo5->mem.rom_bank_size)) {
+    return NULL;
+  }
+  return &mo5->mem.rom_bank[idx];
 }
 
 // soft reset method ("reinit prog" button on original MO5)
@@ -119,9 +127,19 @@ static void _mo5_diskerror(mo5_t *mo5, int n) {
   mo5->cpu.cc |= 0x01;           // indicateur d'erreur
 }
 
+static inline bool _mo5_tape_advance(mo5_t *sys) {
+  if (sys->tape.pos < (int)sys->tape.size) {
+    sys->tape.pos++;
+  }
+  return (sys->tape.pos >= 0) && ((size_t)sys->tape.pos < sys->tape.size);
+}
+
 static void _mo5_read_tape_byte(mo5_t *sys) {
-  sys->tape.pos++;
-  sys->cpu.a = sys->tape.buf[sys->tape.pos];
+  if (_mo5_tape_advance(sys)) {
+    sys->cpu.a = (int8_t)sys->tape.buf[sys->tape.pos];
+  } else {
+    sys->cpu.a = (int8_t)0xFF;
+  }
   sys->cpu.mputc(0x2045, 0);
   sys->tape.bit = 0;
 }
@@ -130,19 +148,19 @@ static void _mo5_read_tape_bit(mo5_t *sys) {
   // need to read 1 byte ?
   if (sys->tape.bit == 0) {
     sys->tape.bit = 0x80;
-    sys->tape.pos++;
+    _mo5_tape_advance(sys);
   }
 
-  // need to read 1 byte ?
-  uint8_t byte = sys->cpu.mgetc(0x2045) << 1;
-  if ((sys->tape.buf[sys->tape.pos] & sys->tape.bit) == 0) {
-    sys->cpu.a = 0;
-  } else {
+  uint8_t byte = (uint8_t)((uint8_t)sys->cpu.mgetc(0x2045) << 1);
+  if (((size_t)sys->tape.pos < sys->tape.size) &&
+      ((sys->tape.buf[sys->tape.pos] & sys->tape.bit) != 0)) {
     byte |= 0x01;
-    sys->cpu.a = 0xFF;
+    sys->cpu.a = (int8_t)0xFF;
+  } else {
+    sys->cpu.a = 0;
   }
   // positionne l'octet dans la page 0 du moniteur
-  sys->cpu.mputc(0x2045, byte & 0xFF);
+  sys->cpu.mputc(0x2045, byte);
 
   sys->tape.bit = sys->tape.bit >> 1;
 }
@@ -154,33 +172,34 @@ static void _mo5_read_sector(mo5_t *mo5) {
     _mo5_diskerror(mo5, 71);
     return;
   }
-  int u = mo5_mem_read(mo5, 0x2049);
+  int u = (uint8_t)mo5_mem_read(mo5, 0x2049);
   if (u > 03) {
     _mo5_diskerror(mo5, 53);
     return;
   }
-  int p = mo5_mem_read(mo5, 0x204a);
+  int p = (uint8_t)mo5_mem_read(mo5, 0x204a);
   if (p != 0) {
     _mo5_diskerror(mo5, 53);
     return;
   }
-  p = mo5_mem_read(mo5, 0x204b);
+  p = (uint8_t)mo5_mem_read(mo5, 0x204b);
   if (p > 79) {
     _mo5_diskerror(mo5, 53);
     return;
   }
-  int s = mo5_mem_read(mo5, 0x204c);
+  int s = (uint8_t)mo5_mem_read(mo5, 0x204c);
   if ((s == 0) || (s > 16)) {
     _mo5_diskerror(mo5, 53);
     return;
   }
   s += 16 * p + 1280 * u;
-  if ((s << 8) > mo5->disk.size) {
+  if (((size_t)s << 8) > mo5->disk.size) {
     _mo5_diskerror(mo5, 53);
     return;
   }
   uint16_t address =
-      (mo5_mem_read(mo5, 0x204f) << 8) | (mo5_mem_read(mo5, 0x2050) & 0xff);
+      (uint16_t)(((uint16_t)(uint8_t)mo5_mem_read(mo5, 0x204f) << 8) |
+                 (uint8_t)mo5_mem_read(mo5, 0x2050));
   int pos = (s - 1) << 8;
   for (int i = 0; i < 256; i++) {
     mo5_mem_write(mo5, address++, mo5->disk.buf[pos++]);
@@ -287,8 +306,10 @@ static void _mo5_switch_memo5_bank(mo5_t *mo5, uint16_t address) {
 }
 
 static void _mo5_step_n(mo5_t *mo5, uint32_t clock) {
+  const uint32_t excess = mo5->clock_excess;
+  mo5->clock_excess = 0;
   if (clock != 1) {
-    clock -= mo5->clock_excess;
+    clock = (clock > excess) ? (clock - excess) : 0;
   }
   uint32_t c = 0;
   while (c < clock) {
@@ -326,7 +347,7 @@ static void _mo5_step_n(mo5_t *mo5, uint32_t clock) {
     mo5->display.line_number -= 312;
     m6809_irq(&mo5->cpu);
   }
-  mo5->clock_excess = c - clock;
+  mo5->clock_excess = (c > clock) ? (c - clock) : 0;
 }
 
 // keyboard matrix initialization
@@ -483,11 +504,13 @@ int8_t mo5_mem_read(mo5_t *mo5, uint16_t address) {
     }
   case 0xb:
     _mo5_switch_memo5_bank(mo5, address);
-    return (int8_t)mo5->mem.rom_bank[address];
+    /* fall through */
   case 0xc:
   case 0xd:
-  case 0xe:
-    return (int8_t)mo5->mem.rom_bank[address];
+  case 0xe: {
+    const uint8_t *bank = _mo5_rombank_ptr(mo5, address);
+    return bank ? (int8_t)*bank : 0;
+  }
   case 0xf:
     EMU_ASSERT(address >= 0xc000);
     return (int8_t)mo5rom[address - 0xc000];
@@ -542,9 +565,13 @@ void mo5_mem_write(mo5_t *mo5, uint16_t a, uint8_t c) {
   case 0xc:
   case 0xd:
   case 0xe:
-    if (mo5->cartridge.flags & 8)
-      if (mo5->cartridge.type == 0)
-        mo5->mem.rom_bank[a] = c;
+    if (((mo5->cartridge.flags & 0x0c) == 0x0c) &&
+        (mo5->cartridge.type == 0)) {
+      uint8_t *bank = _mo5_rombank_ptr(mo5, a);
+      if (bank) {
+        *bank = c;
+      }
+    }
     break;
   case 0xf:
     break;
@@ -589,25 +616,45 @@ void mo5_key_down(mo5_t *sys, int key_code) {
 void mo5_key_up(mo5_t *sys, int key_code) { kbd_key_up(&sys->kbd, key_code); }
 
 bool mo5_insert_tape(mo5_t *sys, gfx_range_t data) {
+  if ((data.size > 0) && !data.ptr) {
+    return false;
+  }
+  const size_t size =
+      (data.size < MO5_MAX_TAPE_SIZE) ? data.size : MO5_MAX_TAPE_SIZE;
   sys->tape.bit = 0;
   sys->tape.pos = -1;
-  size_t size = (data.size < MO5_MAX_TAPE_SIZE) ? data.size : MO5_MAX_TAPE_SIZE;
-  memcpy(sys->tape.buf, data.ptr, size);
+  sys->tape.size = size;
+  memset(sys->tape.buf, 0, sizeof(sys->tape.buf));
+  if (size > 0) {
+    memcpy(sys->tape.buf, data.ptr, size);
+  }
   return true;
 }
 
 bool mo5_insert_disk(mo5_t *sys, gfx_range_t data) {
+  if ((data.size > 0) && !data.ptr) {
+    return false;
+  }
   sys->disk.size =
       (data.size < MO5_MAX_TAPE_SIZE) ? data.size : MO5_MAX_TAPE_SIZE;
-  memcpy(sys->disk.buf, data.ptr, sys->disk.size);
+  memset(sys->disk.buf, 0, sizeof(sys->disk.buf));
+  if (sys->disk.size > 0) {
+    memcpy(sys->disk.buf, data.ptr, sys->disk.size);
+  }
   mo5_reset(sys);
   return true;
 }
 
 bool mo5_insert_cartridge(mo5_t *sys, gfx_range_t data) {
+  if ((data.size > 0) && !data.ptr) {
+    return false;
+  }
   sys->cartridge.size =
       (data.size < MO5_MAX_CARTRIDGE_SIZE) ? data.size : MO5_MAX_CARTRIDGE_SIZE;
-  memcpy(sys->mem.cartridge, data.ptr, sys->cartridge.size);
+  memset(sys->mem.cartridge, 0, sizeof(sys->mem.cartridge));
+  if (sys->cartridge.size > 0) {
+    memcpy(sys->mem.cartridge, data.ptr, sys->cartridge.size);
+  }
   for (int i = 0; i < 0xc000; i++)
     sys->mem.ram[i] = -((i & 0x80) >> 7);
   sys->cartridge.type = 0; // cartouche <= 16 Ko
@@ -625,8 +672,19 @@ bool mo5_load_snapshot(mo5_t* sys, uint32_t version, mo5_t* src) {
     }
     static mo5_t im;
     im = *src;
+    if (im.tape.size > sizeof(im.tape.buf)) {
+        im.tape.size = sizeof(im.tape.buf);
+    }
+    if (im.disk.size > sizeof(im.disk.buf)) {
+        im.disk.size = sizeof(im.disk.buf);
+    }
+    if (im.cartridge.size > sizeof(im.mem.cartridge)) {
+        im.cartridge.size = sizeof(im.mem.cartridge);
+    }
     _mo5_audio_callback_snapshot_onload(&im.audio.callback, &sys->audio.callback);
     *sys = im;
+    _mo5_videoram(sys);
+    _mo5_rombank(sys);
     return true;
 }
 
